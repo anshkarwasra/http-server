@@ -55,7 +55,10 @@ int main(int argc, char **argv) {
   
   accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
   std::cout << "Client connected\n";
-  send(server_fd,"HTTP/1.1 200 OK \r\n\r\n",20,0);
+  std::string responseString = "HTTP/1.1 200 OK\r\n\r\n"
+  const char* responseBuffer = responseString.c_str();  // creating a pointer buffer pointing to the server response 
+  size_t lenght = responseString.lenght(); // size of the response buffer
+  send(server_fd,responseBuffer,lenght,0);
   
   close(server_fd);
 
