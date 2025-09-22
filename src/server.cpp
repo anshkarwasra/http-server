@@ -53,12 +53,16 @@ int main(int argc, char **argv) {
   
   std::cout << "Waiting for a client to connect...\n";
   
-  accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+  int client_socket = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
   std::cout << "Client connected\n";
   std::string responseString = "HTTP/1.1 200 OK\r\n\r\n";
   const char* responseBuffer = responseString.c_str();  // creating a pointer buffer pointing to the server response 
-  size_t lenght = responseString.length(); // size of the response buffer
-  send(server_fd,responseBuffer,lenght,0);
+  size_t lenght = responseString.size(); // size of the response buffer
+  
+  size_t lenSent = send(client_socket,responseBuffer,lenght,0);
+  if (lenSent != lenght){
+    std::cout<<"buffer was not sent !";
+  }
   
   close(server_fd);
 
