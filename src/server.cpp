@@ -72,6 +72,12 @@ void sendCorrectResToClient(std::string res,int client) {
   if (endPoint == "/") {
     sendDataTOclient(client,httpVersion+" 200 OK\r\n\r\n");
   }
+  if (endPoint.find("/echo") != std::string::npos) {
+
+    std::string data = splitString(endPoint,'/')[2];
+    std::string res = httpVersion + " 200 OK\r\n"+"Content-Type:text/plain\r\nContent-Length:"+std::to_string(data.length())+"\r\n\r\n"+data;
+    sendDataTOclient(client,res);
+  }
   else {
     sendDataTOclient(client,httpVersion+" 404 Not Found\r\n\r\n");
   }
