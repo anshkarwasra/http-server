@@ -1,5 +1,7 @@
+#include <cstdio>
 #include <iostream>
 #include <cstdlib>
+#include <sstream>
 #include <string>
 #include <cstring>
 #include <unistd.h>
@@ -7,6 +9,75 @@
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <netdb.h>
+#include <vector>
+
+
+// parsing HTTP requests
+
+
+std::vector<std::string> splitString(std::string inputString,char split) {
+  std::vector<std::string> splitString;
+  std::stringstream ss(inputString);
+  std::string token;
+  while(std::getline(ss,token,split)){
+    splitString.push_back(token);
+  }
+  return  splitString;
+}
+
+void sendDataTOclient(int clientSocket,std::string data){
+  std::string responseString = data;
+  const char* responseBuffer = responseString.c_str();  // creating a pointer buffer pointing to the server response 
+  size_t lenght = responseString.size(); // size of the response buffer
+  
+  size_t lenSent = send(clientSocket,responseBuffer,lenght,0);
+  if (lenSent != lenght){
+    std::cout<<"buffer was not sent !";
+  }
+}
+
+
+std::string getResponseFromClient(int server) {
+  // inputs client socket id via which it would listen to its requests
+  std::vector<char> buffer(4096);
+  int n;
+  std::string requestData;
+  ssize_t bytes_received;
+  while(true){
+    bytes_received = recv(server,buffer.data(),buffer.size(),0);
+    if (bytes_received > 0) {
+      requestData.append(buffer.data(),bytes_received);
+      if (requestData.find("\r\n\r\n") != std::string::npos){
+        break;
+      }
+    }
+    else if (bytes_received == 0){
+      std::cout<<"client disconnected before sending full request";
+      break;
+    }
+    else {
+      std::cout<<"some error occured!";
+      perror("recv failed");
+      return "";
+    }
+
+  }
+  return requestData;
+}
+
+void sendCorrectResToClient(std::string res,int client) {
+  std::vector<std::string> httpRequest= splitString(splitString(res,'\r')[0],' ');
+  std::string httpVersion = httpRequest[2];
+  std::string endPoint = httpRequest[1];
+  if (endPoint == "/") {
+    sendDataTOclient(client,httpVersion+" 200 OK\r\n\r\n");
+  }
+  else {
+    sendDataTOclient(client,httpVersion+" 404 Not Found\r\n\r\n");
+  }
+}
+
+
 
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
@@ -15,13 +86,13 @@ int main(int argc, char **argv) {
   
   // You can use print statements as follows for debugging, they'll be visible when running tests.
   std::cout << "Logs from your program will appear here!\n";
-
+  
   // Uncomment this block to pass the first stage
   //
   int server_fd = socket(AF_INET, SOCK_STREAM, 0);
   if (server_fd < 0) {
-   std::cerr << "Failed to create server socket\n";
-   return 1;
+    std::cerr << "Failed to create server socket\n";
+    return 1;
   }
   //
   // // Since the tester restarts your program quite often, setting SO_REUSEADDR
@@ -54,16 +125,12 @@ int main(int argc, char **argv) {
   std::cout << "Waiting for a client to connect...\n";
   
   int client_socket = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-  std::cout << "Client connected\n";
-  std::string responseString = "HTTP/1.1 200 OK\r\n\r\n";
-  const char* responseBuffer = responseString.c_str();  // creating a pointer buffer pointing to the server response 
-  size_t lenght = responseString.size(); // size of the response buffer
-  
-  size_t lenSent = send(client_socket,responseBuffer,lenght,0);
-  if (lenSent != lenght){
-    std::cout<<"buffer was not sent !";
+  if (client_socket  < 0) {
+    perror("accept failed");
   }
-  
+  std::string res = getResponseFromClient(client_socket);
+  std::cout << res << '\n';
+  sendCorrectResToClient(res,client_socket);
   close(server_fd);
 
   return 0;
