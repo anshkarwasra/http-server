@@ -66,17 +66,33 @@ std::string getResponseFromClient(int server) {
 }
 
 void sendCorrectResToClient(std::string res,int client) {
-  std::vector<std::string> httpRequest= splitString(splitString(res,'\r')[0],' ');
-  std::string httpVersion = httpRequest[2];
-  std::string endPoint = httpRequest[1];
+  // old approch 
+  // std::vector<std::string> httpRequest= splitString(splitString(res,'\r')[0],' ');
+  // std::string httpVersion = httpRequest[2];
+  // std::string endPoint = httpRequest[1];
+
+
+  // new approch
+  std::string::size_type end_of_headers_pos = res.find("\r\n\r\n");
+  std::string header_string = res.substr(0,end_of_headers_pos);
+  std::string::size_type requsetBreakPoint = header_string.find("\r\n");
+  std::vector<std::string> requsetStream = splitString(header_string.substr(0,requsetBreakPoint),' ');
+  std::string header = header_string.substr(requsetBreakPoint+1,header_string.length()-1);
+  std::string httpVersion = requsetStream[2];
+  std::string endPoint = requsetStream[1];
   if (endPoint == "/") {
     sendDataTOclient(client,httpVersion+" 200 OK\r\n\r\n");
   }
-  if (endPoint.find("/echo") != std::string::npos) {
+  else if (endPoint.find("/echo") != std::string::npos) {
 
     std::string data = splitString(endPoint,'/')[2];
     std::string res = httpVersion + " 200 OK\r\n"+"Content-Type:text/plain\r\nContent-Length:"+std::to_string(data.length())+"\r\n\r\n"+data;
     sendDataTOclient(client,res);
+  }
+  else if (endPoint == "/user-agent"){
+    std::string userAgent = header.substr(header.find("User-Agent")+12,header.length()+1);
+    std::cout<<"user agent is :- "+userAgent+'\n';
+    sendDataTOclient(client,httpVersion+" 200 OK\r\nContent-Type: text/plain\r\nContent-length: "+std::to_string(userAgent.length())+"\r\n\r\n"+userAgent);
   }
   else {
     sendDataTOclient(client,httpVersion+" 404 Not Found\r\n\r\n");
@@ -135,7 +151,7 @@ int main(int argc, char **argv) {
     perror("accept failed");
   }
   std::string res = getResponseFromClient(client_socket);
-  std::cout << res << '\n';
+  // std::cout << res << '\n';
   sendCorrectResToClient(res,client_socket);
   close(server_fd);
 
