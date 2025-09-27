@@ -10,6 +10,7 @@
 #include <arpa/inet.h>
 #include <netdb.h>
 #include <vector>
+#include <thread>
 
 
 // parsing HTTP requests
@@ -101,6 +102,15 @@ void sendCorrectResToClient(std::string res,int client) {
 
 
 
+
+void handle_client(int client_socket) {
+  // logic to handle client TODO: ship above functions into this function to handle single TCP connection.
+  std::string res = getResponseFromClient(client_socket);
+  sendCorrectResToClient(res,client_socket);
+}
+
+
+
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
   std::cout << std::unitbuf;
@@ -145,14 +155,18 @@ int main(int argc, char **argv) {
   int client_addr_len = sizeof(client_addr);
   
   std::cout << "Waiting for a client to connect...\n";
-  
-  int client_socket = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
-  if (client_socket  < 0) {
-    perror("accept failed");
+  // upgrading current logic to handle multiple TCP connections.
+  while (true) {
+    int client_socket = accept(server_fd, (struct sockaddr *) &client_addr, (socklen_t *) &client_addr_len);
+    if (client_socket  < 0) {
+      perror("accept failed");
+    }
+    std::thread client_handler(handle_client,client_socket);
+    client_handler.detach(); // detach so that tread can run independently. 
   }
-  std::string res = getResponseFromClient(client_socket);
-  // std::cout << res << '\n';
-  sendCorrectResToClient(res,client_socket);
+  // std::string res = getResponseFromClient(client_socket);
+  // // std::cout << res << '\n';
+  // sendCorrectResToClient(res,client_socket);
   close(server_fd);
 
   return 0;
