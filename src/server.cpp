@@ -11,10 +11,27 @@
 #include <netdb.h>
 #include <vector>
 #include <thread>
+#include <filesystem>
+#include <fstream>
 
+namespace fs = std::filesystem;
 
+//declaring global variables
+std::string  DIR = "";
 // parsing HTTP requests
 
+
+std::string readFile(const fs::path& filePath){
+  std::ifstream inputFile(filePath,std::ios::binary);
+  if (!inputFile.is_open()){
+    return "REad FIle Operation Was Not SuccesFull!";
+  }
+  auto fileSize = fs::file_size(filePath);
+  std::string content;
+  content.resize(fileSize);
+  inputFile.read(&content[0],fileSize);
+  return content;
+}
 
 std::vector<std::string> splitString(std::string inputString,char split) {
   std::vector<std::string> splitString;
@@ -83,20 +100,53 @@ void sendCorrectResToClient(std::string res,int client) {
   std::string endPoint = requsetStream[1];
   if (endPoint == "/") {
     sendDataTOclient(client,httpVersion+" 200 OK\r\n\r\n");
+    return;
   }
   else if (endPoint.find("/echo") != std::string::npos) {
 
     std::string data = splitString(endPoint,'/')[2];
     std::string res = httpVersion + " 200 OK\r\n"+"Content-Type:text/plain\r\nContent-Length:"+std::to_string(data.length())+"\r\n\r\n"+data;
     sendDataTOclient(client,res);
+    return;
   }
   else if (endPoint == "/user-agent"){
     std::string userAgent = header.substr(header.find("User-Agent")+12,header.length()+1);
     std::cout<<"user agent is :- "+userAgent+'\n';
     sendDataTOclient(client,httpVersion+" 200 OK\r\nContent-Type: text/plain\r\nContent-length: "+std::to_string(userAgent.length())+"\r\n\r\n"+userAgent);
+    return;
+  }
+  else if (endPoint.find("/files") != std::string::npos){
+    std::string data = splitString(endPoint,'/')[2];
+    std::cout<<"target file name is :- "+data<<std::endl;
+    if (DIR != ""){
+      std::cout<<"Searching target file in the following dir: \n"+DIR;
+      fs::path dir_path(DIR);
+      try{
+        if(fs::exists(dir_path) && fs::is_directory(dir_path)){
+          std::cout<<"YO\n";
+          //creating a directory iterator . 
+          for(const auto& entry : fs::directory_iterator(dir_path)) {
+            std::string fileName(entry.path().filename());
+            std::cout<< fileName+'\n';
+            if(fileName == data && entry.is_regular_file()){
+              sendDataTOclient(client,httpVersion+" 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: "+std::to_string(entry.file_size())+"\r\n\r\n"+readFile(entry.path()));
+              return;
+            }
+          
+          }
+          sendDataTOclient(client,httpVersion+" 404 Not Found\r\n\r\n");
+          return;
+        }
+        
+      } catch(const fs::filesystem_error& e) {
+        std::cout<< "some shit happened";
+        std::cerr << "Error:- " << e.what() << std::endl;
+      }
+    }
   }
   else {
     sendDataTOclient(client,httpVersion+" 404 Not Found\r\n\r\n");
+    return;
   }
 }
 
@@ -113,6 +163,17 @@ void handle_client(int client_socket) {
 
 int main(int argc, char **argv) {
   // Flush after every std::cout / std::cerr
+  
+  for (int i = 0; i < argc;++i){
+    std::string arg = argv[i];
+    // std::cout<<arg;
+    if (arg == "--directory"){
+      if (i+1 < argc){
+        DIR = argv[++i];
+      }
+    }
+  }
+  std::cout<<"\n";
   std::cout << std::unitbuf;
   std::cerr << std::unitbuf;
   
