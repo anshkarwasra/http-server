@@ -33,6 +33,18 @@ std::string readFile(const fs::path& filePath){
   return content;
 }
 
+bool writeFile(const fs::path& filePath,const std::string& content){
+  std::ofstream file(filePath,std::ios::binary | std::ios::trunc);
+
+  if (!file.is_open()){
+    std::cerr << "Error: failed to open file for writing: " << filePath << std::endl;
+    return false;
+  }
+  file.write(content.data(),content.length());
+  return true;
+
+}
+
 std::vector<std::string> splitString(std::string inputString,char split) {
   std::vector<std::string> splitString;
   std::stringstream ss(inputString);
@@ -98,24 +110,26 @@ void sendCorrectResToClient(std::string res,int client) {
   std::string header = header_string.substr(requsetBreakPoint+1,header_string.length()-1);
   std::string httpVersion = requsetStream[2];
   std::string endPoint = requsetStream[1];
-  if (endPoint == "/") {
+  std::string method = requsetStream[0];
+  if (method == "GET"){
+    if (endPoint == "/") {
     sendDataTOclient(client,httpVersion+" 200 OK\r\n\r\n");
     return;
-  }
-  else if (endPoint.find("/echo") != std::string::npos) {
+    }
+    else if (endPoint.find("/echo") != std::string::npos) {
 
     std::string data = splitString(endPoint,'/')[2];
     std::string res = httpVersion + " 200 OK\r\n"+"Content-Type:text/plain\r\nContent-Length:"+std::to_string(data.length())+"\r\n\r\n"+data;
     sendDataTOclient(client,res);
     return;
-  }
-  else if (endPoint == "/user-agent"){
+    }
+    else if (endPoint == "/user-agent"){
     std::string userAgent = header.substr(header.find("User-Agent")+12,header.length()+1);
     std::cout<<"user agent is :- "+userAgent+'\n';
     sendDataTOclient(client,httpVersion+" 200 OK\r\nContent-Type: text/plain\r\nContent-length: "+std::to_string(userAgent.length())+"\r\n\r\n"+userAgent);
     return;
-  }
-  else if (endPoint.find("/files") != std::string::npos){
+    }
+    else if (endPoint.find("/files") != std::string::npos){
     std::string data = splitString(endPoint,'/')[2];
     std::cout<<"target file name is :- "+data<<std::endl;
     if (DIR != ""){
@@ -143,10 +157,30 @@ void sendCorrectResToClient(std::string res,int client) {
         std::cerr << "Error:- " << e.what() << std::endl;
       }
     }
-  }
-  else {
+    }
+    else {
     sendDataTOclient(client,httpVersion+" 404 Not Found\r\n\r\n");
     return;
+    }
+  }
+  else {
+    std::cout<<"Inside POST Block";
+    if (endPoint.find("/files")!= std::string::npos){
+      std::cout<<"\n Inside /files endpoint in post and DIR is \n"+DIR;
+
+      if(DIR==""){
+        std::cout<<"DIR is not defined\n";
+        return;
+      }
+      if(fs::create_directories("."+DIR)){
+        std::cout<<"DIR created successsfully!:- "+DIR+"\n";
+        std::string fileName = splitString(endPoint,'/')[2];
+        std::string contentLen = header_string.substr(header_string.find("Content-Length: ")+16,header_string.find("\r\nContent-Type:"));
+        std::cout<< "The Content Length is :- "+contentLen <<std::endl;
+        std::string body = res.substr(end_of_headers_pos+4,res.length());
+        std::cout<< "The content to be written is:- "+body<<std::endl;
+      }
+    }
   }
 }
 
