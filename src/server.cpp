@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <cstdio>
 #include <iostream>
 #include <cstdlib>
@@ -33,7 +34,7 @@ std::string readFile(const fs::path& filePath){
   return content;
 }
 
-bool writeFile(const fs::path& filePath,const std::string& content){
+bool  writeFile(const fs::path& filePath,const std::string& content){
   std::ofstream file(filePath,std::ios::binary | std::ios::trunc);
 
   if (!file.is_open()){
@@ -175,10 +176,21 @@ void sendCorrectResToClient(std::string res,int client) {
       if(fs::create_directories("."+DIR)){
         std::cout<<"DIR created successsfully!:- "+DIR+"\n";
         std::string fileName = splitString(endPoint,'/')[2];
-        std::string contentLen = header_string.substr(header_string.find("Content-Length: ")+16,header_string.find("\r\nContent-Type:"));
+        std::cout<<"The header is :- \n"+header_string;
+        std::string start_marker = "Content-Length: ";
+        std::string end_marker = "\r\n";
+        size_t start_pos = header_string.find(start_marker) + start_marker.length();
+        size_t end_pos = header_string.find(end_marker,start_pos);
+        size_t len = end_pos - start_pos;
+        std::string contentLen = header_string.substr(start_pos,len);
         std::cout<< "The Content Length is :- "+contentLen <<std::endl;
-        std::string body = res.substr(end_of_headers_pos+4,res.length());
+        std::string body = res.substr(end_of_headers_pos+4);
         std::cout<< "The content to be written is:- "+body<<std::endl;
+        fs::path dirPath(DIR+"/"+fileName);
+        
+        if(writeFile(dirPath,body)){
+          sendDataTOclient(client, httpVersion+" 201 Created\r\n\r\n");
+        }
       }
     }
   }
