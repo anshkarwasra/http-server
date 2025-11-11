@@ -93,15 +93,25 @@ std::string getResponseFromClient(int server) {
   return requestData;
 }
 
-std::string getCompressionHeader(std::string header) {
-  std::string start_marker = "Accept-Encoding: ";
+std::vector<std::string> getCompressionHeader(std::string header) {
+  std::string start_marker = "Accept-Encoding:";
   std::string end_marker = "\r\n";
 
   size_t start_pos = header.find(start_marker) + start_marker.length();
   std::cout << "the start pos is :- " << start_pos << '\n';
   size_t len = header.find(end_marker, start_pos) - start_pos;
   std::string compressionMethod = header.substr(start_pos, len);
-  return compressionMethod;
+  std::vector<std::string> compressionMethodArr = splitString(compressionMethod,',');
+  return compressionMethodArr;
+}
+
+bool searchVector(std::vector<std::string> inpVec,std::string query){
+  for(int i = 0; i < inpVec.size();i++){
+    if (inpVec[i] == query){
+      return true;
+    }
+  }
+  return false;
 }
 
 void sendCorrectResToClient(std::string res, int client) {
@@ -123,11 +133,11 @@ void sendCorrectResToClient(std::string res, int client) {
       return;
     } else if (endPoint.find("/echo") != std::string::npos) {
 
-      std::string compressionMethod = getCompressionHeader(header_string);
+      std::vector<std::string> compressionMethod = getCompressionHeader(header_string);
       std::string data = splitString(endPoint, '/')[2];
       std::cout<<"the http version is :- " << httpVersion <<"\n";
       std::string res;
-      if (!(compressionMethod == "gzip")) {
+      if (!(searchVector(compressionMethod," gzip"))) {
         res = httpVersion + " 200 OK\r\n" +
                           "Content-Type:text/plain\r\nContent-Length:" +
                           std::to_string(data.length()) + "\r\n\r\n" + data;
